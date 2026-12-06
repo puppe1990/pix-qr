@@ -1,31 +1,15 @@
-# QR Code Pix Generator
+# Pix QR
 
-Gerador simples de QR Code Pix com formulario reduzido, selecao explicita do tipo de chave, `identificador` opcional e resultado em modal com `Pix Copia e Cola`.
+Fork multi-tenant do [gerador QR Code Pix](https://github.com/puppe1990/qr-code-pix-generator). Cada casa ganha um link. As chaves Pix ficam pré-salvas. Na cobrança, escolhe a chave, informa o valor e gera o QR com copia e cola.
 
-![Preview do app](./assets/preview.png)
-
-## O que faz
-
-- suporta chaves `CPF`, `CNPJ`, `E-mail`, `Telefone` e `Aleatoria`
-- valida a chave antes de gerar o payload
-- usa um payload mais enxuto com valores internos para os campos minimos de recebedor
-- mostra o QR Code em uma modal
-- permite copiar o codigo Pix gerado
-- card Open Graph `og.png` (1200×630) e PWA instalavel (`manifest.webmanifest`, icones e `sw.js`)
-
-## Como rodar
-
-Como o projeto e estatico, basta servir a pasta:
+## Rodar
 
 ```bash
-python3 -m http.server 4173
+npm install
+npm start
 ```
 
-Depois abra:
-
-```text
-http://127.0.0.1:4173
-```
+Abre [http://127.0.0.1:4174](http://127.0.0.1:4174). Banco em `data/app.db` (`DATABASE_PATH` para outro arquivo).
 
 ## Testes
 
@@ -33,18 +17,15 @@ http://127.0.0.1:4173
 npm test
 ```
 
-## Assets
+## Uso
 
-```bash
-bash scripts/render-icons.sh
-bash scripts/render-og.sh
-```
+1. Crie uma casa (nome vira o slug, `Loja da Edna` → `/t/loja-da-edna`).
+2. Guarde chaves com apelido, tipo e valor (CPF, CNPJ, e-mail, telefone ou aleatória).
+3. Em **Cobrar com Pix**, escolha a chave salva e gere o QR.
 
 ## Estrutura
 
-- `index.html`: interface, meta OG e PWA
-- `og.html` / `og.png`: card 1200×630
-- `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`: PWA
-- `script.js`: payload Pix, validacao, UI e registro do service worker
-- `tests/pix.test.js`: testes da logica principal
-- `tests/chrome.test.js`: testes do OG e da PWA
+- `server.js`: Express, rotas da casa
+- `lib/store.js`: tenants e chaves no SQLite
+- `lib/html.js`: home e página da casa
+- `script.js`: payload Pix, modal, PWA e preenchimento da chave salva

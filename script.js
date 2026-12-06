@@ -194,6 +194,16 @@ function getPixKeyConfig(type) {
   return PIX_KEY_CONFIG[type] || PIX_KEY_CONFIG.cpf;
 }
 
+function applySavedKey(form, saved) {
+  if (!saved) {
+    return form;
+  }
+
+  form.pixKeyType = saved.keyType;
+  form.pixKey = saved.pixKey;
+  return form;
+}
+
 function buildQrCodeFilename(identifier) {
   const base = String(identifier || PIX_DEFAULTS.identifier)
     .trim()
@@ -435,6 +445,10 @@ function registerServiceWorker(env) {
 
 if (typeof document !== 'undefined') {
   const form = document.getElementById('pixForm');
+
+  if (!form) {
+    registerServiceWorker(window);
+  } else {
   const pixKeyInput = document.getElementById('pixKey');
   const pixKeyTypeInput = document.getElementById('pixKeyType');
   const pixKeyHelper = document.getElementById('pixKeyHelper');
@@ -731,9 +745,51 @@ if (typeof document !== 'undefined') {
     }
   });
 
+  function bindSavedKeys() {
+    const savedKeySelect = document.getElementById('savedKey');
+    const savedKeysJson = document.getElementById('savedKeysJson');
+
+    if (!savedKeySelect) {
+      return;
+    }
+
+    function readSavedKeys() {
+      if (!savedKeysJson) {
+        return [];
+      }
+
+      try {
+        return JSON.parse(savedKeysJson.textContent || '[]');
+      } catch (error) {
+        return [];
+      }
+    }
+
+    function fillFromSavedKey() {
+      const saved = readSavedKeys().find((key) => String(key.id) === savedKeySelect.value);
+
+      if (!saved) {
+        pixKeyTypeInput.disabled = false;
+        pixKeyInput.readOnly = false;
+        return;
+      }
+
+      pixKeyTypeInput.value = saved.keyType;
+      pixKeyInput.value = saved.pixKey;
+      pixKeyTypeInput.disabled = true;
+      pixKeyInput.readOnly = true;
+      updatePixKeyPlaceholder();
+    }
+
+    savedKeySelect.addEventListener('change', fillFromSavedKey);
+    fillFromSavedKey();
+  }
+
   updatePixKeyPlaceholder();
   handleGradientPresetChange();
+  bindSavedKeys();
   registerServiceWorker(window);
+  }
 }
 
 if (typeof module !== 'undefined') {
@@ -743,6 +799,7 @@ if (typeof module !== 'undefined') {
     validatePixForm,
     buildPixPayload,
     getPixKeyConfig,
+    applySavedKey,
     buildQrCodeFilename,
     wrapPixKeyForExport,
     getPixKeyDisplayValue,

@@ -1,7 +1,6 @@
-const CACHE = 'pix-qr-v1';
+const CACHE = 'pix-qr-tenant-v1';
 const PRECACHE = [
   '/',
-  '/index.html',
   '/script.js',
   '/favicon.svg',
   '/manifest.webmanifest',

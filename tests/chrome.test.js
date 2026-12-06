@@ -3,9 +3,9 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { registerServiceWorker, SERVICE_WORKER_URL } = require('../script.js');
+const { SITE_URL, renderHome } = require('../lib/html');
 
 const ROOT = path.join(__dirname, '..');
-const SITE_URL = 'https://qr-code-pix-generator.sites.gestaobem.com';
 
 function read(name) {
   return fs.readFileSync(path.join(ROOT, name), 'utf8');
@@ -19,20 +19,21 @@ function pngSize(filePath) {
   };
 }
 
-test('index.html wires the Open Graph card for Cleat', () => {
-  const html = read('index.html');
+test('home wires the Open Graph card for Cleat', () => {
+  const html = renderHome();
 
-  assert.match(html, /property="og:image" content="https:\/\/qr-code-pix-generator\.sites\.gestaobem\.com\/og\.png"/);
+  assert.match(html, new RegExp(`property="og:image" content="${SITE_URL}/og.png"`));
   assert.match(html, /property="og:image:width" content="1200"/);
   assert.match(html, /property="og:image:height" content="630"/);
   assert.match(html, /property="og:image:type" content="image\/png"/);
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
-  assert.match(html, /name="twitter:image" content="https:\/\/qr-code-pix-generator\.sites\.gestaobem\.com\/og\.png"/);
+  assert.match(html, new RegExp(`name="twitter:image" content="${SITE_URL}/og.png"`));
   assert.match(html, new RegExp(`property="og:url" content="${SITE_URL}/"`));
+  assert.equal(SITE_URL, 'https://pix-qr.apps.gestaobem.com');
 });
 
-test('index.html wires the PWA chrome', () => {
-  const html = read('index.html');
+test('home wires the PWA chrome', () => {
+  const html = renderHome();
 
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
   assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
@@ -94,8 +95,7 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-v1/);
-  assert.match(sw, /\/index\.html/);
+  assert.match(sw, /pix-qr-tenant-v1/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
   assert.match(sw, /qrcode\.min\.js/);
