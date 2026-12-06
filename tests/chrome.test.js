@@ -1,0 +1,127 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { registerServiceWorker, SERVICE_WORKER_URL } = require('../script.js');
+
+const ROOT = path.join(__dirname, '..');
+const SITE_URL = 'https://qr-code-pix-generator.sites.gestaobem.com';
+
+function read(name) {
+  return fs.readFileSync(path.join(ROOT, name), 'utf8');
+}
+
+function pngSize(filePath) {
+  const header = fs.readFileSync(filePath).subarray(0, 24);
+  return {
+    width: header.readUInt32BE(16),
+    height: header.readUInt32BE(20),
+  };
+}
+
+test('index.html wires the Open Graph card for Cleat', () => {
+  const html = read('index.html');
+
+  assert.match(html, /property="og:image" content="https:\/\/qr-code-pix-generator\.sites\.gestaobem\.com\/og\.png"/);
+  assert.match(html, /property="og:image:width" content="1200"/);
+  assert.match(html, /property="og:image:height" content="630"/);
+  assert.match(html, /property="og:image:type" content="image\/png"/);
+  assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  assert.match(html, /name="twitter:image" content="https:\/\/qr-code-pix-generator\.sites\.gestaobem\.com\/og\.png"/);
+  assert.match(html, new RegExp(`property="og:url" content="${SITE_URL}/"`));
+});
+
+test('index.html wires the PWA chrome', () => {
+  const html = read('index.html');
+
+  assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
+  assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
+  assert.match(html, /rel="icon" href="\/favicon\.svg"/);
+  assert.match(html, /name="theme-color" content="#020617"/);
+  assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+  assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+});
+
+test('og.html is a 1200 by 630 slate-cyan Pix card', () => {
+  const html = read('og.html');
+
+  assert.match(html, /id="og"/);
+  assert.match(html, /1200px/);
+  assert.match(html, /630px/);
+  assert.match(html, /#020617/);
+  assert.match(html, /#22d3ee|#67e8f9|#38bdf8/);
+  assert.match(html, /Gerador de QR Code Pix/);
+  assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+});
+
+test('og.png is 1200 by 630', () => {
+  const filePath = path.join(ROOT, 'og.png');
+  assert.equal(fs.existsSync(filePath), true, 'og.png missing — render og.html');
+  assert.deepEqual(pngSize(filePath), { width: 1200, height: 630 });
+});
+
+test('manifest is an installable PWA', () => {
+  const man = JSON.parse(read('manifest.webmanifest'));
+  const srcs = man.icons.map((icon) => icon.src);
+
+  assert.equal(man.name, 'Gerador QR Code Pix');
+  assert.equal(man.short_name, 'Pix QR');
+  assert.equal(man.display, 'standalone');
+  assert.equal(man.start_url, '/');
+  assert.equal(man.scope, '/');
+  assert.equal(man.lang, 'pt-BR');
+  assert.equal(man.theme_color, '#020617');
+  assert.equal(man.background_color, '#020617');
+  assert.ok(srcs.includes('/icon-192.png'));
+  assert.ok(srcs.includes('/icon-512.png'));
+  assert.ok(srcs.includes('/favicon.svg'));
+});
+
+test('PWA PNGs are square', () => {
+  const files = {
+    'icon-192.png': 192,
+    'icon-512.png': 512,
+    'apple-touch-icon.png': 180,
+  };
+
+  for (const [name, size] of Object.entries(files)) {
+    const filePath = path.join(ROOT, name);
+    assert.equal(fs.existsSync(filePath), true, `${name} missing — rasterize favicon.svg`);
+    assert.deepEqual(pngSize(filePath), { width: size, height: size }, name);
+  }
+});
+
+test('service worker precaches the Pix shell', () => {
+  const sw = read('sw.js');
+
+  assert.match(sw, /pix-qr-v1/);
+  assert.match(sw, /\/index\.html/);
+  assert.match(sw, /\/script\.js/);
+  assert.match(sw, /\/manifest\.webmanifest/);
+  assert.match(sw, /qrcode\.min\.js/);
+  assert.match(sw, /skipWaiting/);
+  assert.match(sw, /clients\.claim/);
+});
+
+test('registerServiceWorker registers /sw.js when the browser supports it', () => {
+  const calls = [];
+  const env = {
+    navigator: {
+      serviceWorker: {
+        register(url) {
+          calls.push(url);
+          return Promise.resolve();
+        },
+      },
+    },
+  };
+
+  assert.equal(SERVICE_WORKER_URL, '/sw.js');
+  assert.equal(registerServiceWorker(env), true);
+  assert.deepEqual(calls, ['/sw.js']);
+});
+
+test('registerServiceWorker skips when serviceWorker is missing', () => {
+  assert.equal(registerServiceWorker({ navigator: {} }), false);
+  assert.equal(registerServiceWorker(undefined), false);
+});
