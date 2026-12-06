@@ -2,7 +2,7 @@
   "name": "pix-qr",
   "version": "1.0.0",
   "private": true,
-  "description": "Fork multi-tenant do gerador QR Code Pix, com chaves pré-salvas por casa.",
+  "description": "Gerador QR Code Pix com conta e chaves pré-salvas.",
   "main": "server.js",
   "scripts": {
     "test": "node --test",

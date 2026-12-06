@@ -1,6 +1,5 @@
-const CACHE = 'pix-qr-tenant-v1';
+const CACHE = 'pix-qr-auth-v1';
 const PRECACHE = [
-  '/',
   '/script.js',
   '/favicon.svg',
   '/manifest.webmanifest',
@@ -32,6 +31,11 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
 
   if (request.method !== 'GET') {
+    return;
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request));
     return;
   }
 

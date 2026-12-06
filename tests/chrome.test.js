@@ -95,12 +95,13 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-tenant-v1/);
+  assert.match(sw, /pix-qr-auth-v1/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
   assert.match(sw, /qrcode\.min\.js/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
+  assert.match(sw, /request\.mode === 'navigate'/);
 });
 
 test('registerServiceWorker registers /sw.js when the browser supports it', () => {

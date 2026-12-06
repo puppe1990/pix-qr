@@ -23,10 +23,40 @@ async function listen(app) {
 async function startApp() {
   const store = await openStore({ url: ':memory:' });
   const hosted = await listen(createApp({ store }));
-  return { store, ...hosted };
+  return {
+    store,
+    url: hosted.url,
+    async close() {
+      await hosted.close();
+      await store.close();
+    },
+  };
 }
 
-test('GET / offers a form to create a casa', async () => {
+function account() {
+  return {
+    email: faker.internet.email().toLowerCase(),
+    password: faker.internet.password({ length: 12 }),
+  };
+}
+
+function cookieFrom(response) {
+  const header = response.headers.get('set-cookie') || '';
+  return header.split(';')[0];
+}
+
+async function signup(url, { email, password }) {
+  const response = await fetch(`${url}/cadastro`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ email, password }).toString(),
+    redirect: 'manual',
+  });
+
+  return { response, cookie: cookieFrom(response) };
+}
+
+test('GET / offers signup and signin forms', async () => {
   const { url, close } = await startApp();
 
   try {
@@ -34,101 +64,123 @@ test('GET / offers a form to create a casa', async () => {
     const body = await response.text();
 
     assert.equal(response.status, 200);
-    assert.match(body, /name="name"/);
-    assert.match(body, /action="\/tenants"/);
-    assert.match(body, /Criar casa Pix/);
+    assert.match(body, /action="\/cadastro"/);
+    assert.match(body, /action="\/entrar"/);
+    assert.match(body, /Criar conta/);
+    assert.match(body, /Entrar/);
+    assert.doesNotMatch(body, /action="\/tenants"/);
   } finally {
     await close();
   }
 });
 
-test('POST /tenants creates a casa and redirects to it', async () => {
+test('POST /cadastro creates a session and redirects home', async () => {
   const { url, close } = await startApp();
-  const name = 'Casa da Edna';
+  const { email, password } = account();
 
   try {
-    const response = await fetch(`${url}/tenants`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ name }).toString(),
-      redirect: 'manual',
-    });
+    const { response, cookie } = await signup(url, { email, password });
 
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), '/t/casa-da-edna');
+    assert.equal(response.headers.get('location'), '/');
+    assert.match(cookie, /^pix_qr=/);
+    assert.match(response.headers.get('set-cookie'), /HttpOnly/i);
+
+    const home = await fetch(`${url}/`, { headers: { cookie } });
+    const body = await home.text();
+
+    assert.equal(home.status, 200);
+    assert.match(body, new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(body, /id="pixForm"/);
+    assert.match(body, /Cobrar com Pix/);
+    assert.match(body, /action="\/sair"/);
   } finally {
     await close();
   }
 });
 
-test('POST /tenants with a blank name stays on home with an error', async () => {
+test('POST /cadastro with a short password stays on home with an error', async () => {
   const { url, close } = await startApp();
 
   try {
-    const response = await fetch(`${url}/tenants`, {
+    const response = await fetch(`${url}/cadastro`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ name: '   ' }).toString(),
+      body: new URLSearchParams({
+        email: faker.internet.email(),
+        password: 'curta',
+      }).toString(),
     });
     const body = await response.text();
 
     assert.equal(response.status, 400);
-    assert.match(body, /Nome obrigatorio/);
+    assert.match(body, /8 caracteres/);
+    assert.match(body, /action="\/cadastro"/);
   } finally {
     await close();
   }
 });
 
-test('GET /t/:slug shows the casa, saved keys and cobranca form', async () => {
+test('POST /entrar signs in with the same cookie flow', async () => {
   const { store, url, close } = await startApp();
-  const tenant = await store.createTenant({ name: faker.company.name() });
-  const label = faker.word.noun();
-  const pixKey = faker.string.numeric(11);
-  await store.saveKey({
-    tenantSlug: tenant.slug,
-    label,
-    keyType: 'cpf',
-    pixKey,
-  });
+  const { email, password } = account();
+  await store.signup({ email, password });
 
   try {
-    const response = await fetch(`${url}/t/${tenant.slug}`);
-    const body = await response.text();
-
-    assert.equal(response.status, 200);
-    assert.match(body, new RegExp(tenant.name));
-    assert.match(body, new RegExp(label));
-    assert.match(body, /id="savedKey"/);
-    assert.match(body, /id="savedKeysJson"/);
-    assert.match(body, /id="pixForm"/);
-    assert.match(body, /action="\/t\/.*\/keys"/);
-  } finally {
-    await close();
-  }
-});
-
-test('GET /t/missing is 404', async () => {
-  const { url, close } = await startApp();
-
-  try {
-    const response = await fetch(`${url}/t/nao-existe`);
-    assert.equal(response.status, 404);
-    assert.match(await response.text(), /Casa nao encontrada/);
-  } finally {
-    await close();
-  }
-});
-
-test('POST /t/:slug/keys saves a Pix key and redirects back to the casa', async () => {
-  const { store, url, close } = await startApp();
-  const tenant = await store.createTenant({ name: faker.company.name() });
-  const label = faker.word.noun();
-  const pixKey = faker.string.numeric(11);
-
-  try {
-    const response = await fetch(`${url}/t/${tenant.slug}/keys`, {
+    const response = await fetch(`${url}/entrar`, {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ email, password }).toString(),
+      redirect: 'manual',
+    });
+    const cookie = cookieFrom(response);
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/');
+
+    const home = await fetch(`${url}/`, { headers: { cookie } });
+    assert.match(await home.text(), /Cobrar com Pix/);
+  } finally {
+    await close();
+  }
+});
+
+test('POST /sair clears the session', async () => {
+  const { url, close } = await startApp();
+  const { cookie } = await signup(url, account());
+
+  try {
+    const response = await fetch(`${url}/sair`, {
+      method: 'POST',
+      headers: { cookie },
+      redirect: 'manual',
+    });
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/');
+
+    const home = await fetch(`${url}/`, { headers: { cookie } });
+    assert.match(await home.text(), /action="\/entrar"/);
+  } finally {
+    await close();
+  }
+});
+
+test('POST /keys saves a Pix key for the signed-in user', async () => {
+  const { store, url, close } = await startApp();
+  const { email, password } = account();
+  const { cookie } = await signup(url, { email, password });
+  const user = await store.userFromSession(cookie.replace(/^pix_qr=/, ''));
+  const label = faker.word.noun();
+  const pixKey = faker.string.numeric(11);
+
+  try {
+    const response = await fetch(`${url}/keys`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        cookie,
+      },
       body: new URLSearchParams({
         label,
         keyType: 'cpf',
@@ -138,9 +190,9 @@ test('POST /t/:slug/keys saves a Pix key and redirects back to the casa', async 
     });
 
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), `/t/${tenant.slug}`);
+    assert.equal(response.headers.get('location'), '/');
 
-    const keys = await store.listKeys(tenant.slug);
+    const keys = await store.listKeys(user.id);
     assert.equal(keys.length, 1);
     assert.equal(keys[0].label, label);
     assert.equal(keys[0].pixKey, pixKey);
@@ -149,25 +201,49 @@ test('POST /t/:slug/keys saves a Pix key and redirects back to the casa', async 
   }
 });
 
-test('POST /t/:slug/keys/:id/delete removes the key', async () => {
+test('POST /keys without a session redirects home', async () => {
+  const { url, close } = await startApp();
+
+  try {
+    const response = await fetch(`${url}/keys`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        label: faker.word.noun(),
+        keyType: 'cpf',
+        pixKey: faker.string.numeric(11),
+      }).toString(),
+      redirect: 'manual',
+    });
+
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/');
+  } finally {
+    await close();
+  }
+});
+
+test('POST /keys/:id/delete removes the key', async () => {
   const { store, url, close } = await startApp();
-  const tenant = await store.createTenant({ name: faker.company.name() });
+  const { cookie } = await signup(url, account());
+  const user = await store.userFromSession(cookie.replace(/^pix_qr=/, ''));
   const saved = await store.saveKey({
-    tenantSlug: tenant.slug,
+    userId: user.id,
     label: faker.word.noun(),
     keyType: 'cpf',
     pixKey: faker.string.numeric(11),
   });
 
   try {
-    const response = await fetch(`${url}/t/${tenant.slug}/keys/${saved.id}/delete`, {
+    const response = await fetch(`${url}/keys/${saved.id}/delete`, {
       method: 'POST',
+      headers: { cookie },
       redirect: 'manual',
     });
 
     assert.equal(response.status, 302);
-    assert.equal(response.headers.get('location'), `/t/${tenant.slug}`);
-    assert.deepEqual(await store.listKeys(tenant.slug), []);
+    assert.equal(response.headers.get('location'), '/');
+    assert.deepEqual(await store.listKeys(user.id), []);
   } finally {
     await close();
   }
