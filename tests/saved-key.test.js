@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { faker } = require('@faker-js/faker');
-const { applySavedKey } = require('../script');
+const { applySavedKey } = require('../lib/pix-key');
 
 test('applySavedKey copies type and key onto the cobranca form', () => {
   const form = {
