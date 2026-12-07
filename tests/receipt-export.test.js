@@ -72,6 +72,28 @@ test('formatAmountForExport returns Brazilian currency only when positive', () =
   assert.equal(formatAmountForExport(0), '');
 });
 
+test('receipt key line keeps a hotmail address in one piece', () => {
+  const plan = buildPixReceiptExportPlan({
+    keyTypeLabel: 'E-mail',
+    keyDisplay: 'matheus.puppe90@hotmail.com',
+    amountText: 'R$ 13,00',
+  });
+
+  assert.deepEqual(plan.keyLines, ['E-mail · matheus.puppe90@hotmail.com']);
+});
+
+test('receipt key line wraps after the type middot before splitting an email', () => {
+  const plan = buildPixReceiptExportPlan({
+    keyTypeLabel: 'E-mail',
+    keyDisplay: 'atendimento.financeiro.operacoes@empresa.com.br',
+  });
+
+  assert.deepEqual(plan.keyLines, [
+    'E-mail ·',
+    'atendimento.financeiro.operacoes@empresa.com.br',
+  ]);
+});
+
 test('buildPixReceiptExportPlan lays a cream ticket with mint stripe and tear', () => {
   const comment = faker.lorem.words(6);
   const plan = buildPixReceiptExportPlan({

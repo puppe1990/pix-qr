@@ -48,7 +48,7 @@ Chaves de um usuário não vazam para outro. Sem login não há dashboard.
 - `assets/charge-ticket.css` — modal do QR e PNG
 - `tests/*.test.js` — espelha o módulo (`pix-key.test.js` ↔ `lib/pix-key.js`)
 
-Os `lib/pix-*.js` exportam CommonJS no Node e copiam a API para `globalThis` no browser. Ordem dos scripts: `CHARGE_PAGE_SCRIPTS` em `lib/html.js`.
+Os `lib/pix-*.js` rodam numa IIFE (classic `<script>` não pode redeclarar `const`/`function` no mesmo realm), exportam CommonJS no Node e copiam a API para `globalThis`. Ordem: `CHARGE_PAGE_SCRIPTS` em `lib/html.js`.
 
 ## Deploy
 

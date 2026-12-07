@@ -24,6 +24,8 @@ function chargePageElements(doc) {
     pngCommentInput: doc.getElementById('pngComment'),
     savedKeySelect: doc.getElementById('savedKey'),
     savedKeysJson: doc.getElementById('savedKeysJson'),
+    pixKeyTypeField: doc.getElementById('pixKeyTypeField'),
+    pixKeyField: doc.getElementById('pixKeyField'),
   };
 }
 
@@ -86,30 +88,35 @@ function updatePixKeyPlaceholder(ui) {
 }
 
 function readSavedKeys(ui) {
-  if (!ui.savedKeysJson) {
-    return [];
-  }
-
   try {
-    return JSON.parse(ui.savedKeysJson.textContent || '[]');
+    return parseSavedKeysJson(ui.savedKeysJson && ui.savedKeysJson.textContent);
   } catch (error) {
     return [];
   }
 }
 
 function fillFromSavedKey(ui) {
-  const saved = readSavedKeys(ui).find((key) => String(key.id) === ui.savedKeySelect.value);
-
-  if (!saved) {
-    ui.pixKeyTypeInput.disabled = false;
-    ui.pixKeyInput.readOnly = false;
+  if (!ui.savedKeySelect) {
     return;
   }
 
-  ui.pixKeyTypeInput.value = saved.keyType;
-  ui.pixKeyInput.value = saved.pixKey;
-  ui.pixKeyTypeInput.disabled = true;
-  ui.pixKeyInput.readOnly = true;
+  const savedKeys = readSavedKeys(ui);
+  const filled = chargeFormFromSavedKey(
+    {
+      pixKeyType: ui.pixKeyTypeInput.value,
+      pixKey: ui.pixKeyInput.value,
+    },
+    savedKeys,
+    ui.savedKeySelect.value
+  );
+  const usingSaved = Boolean(findSavedKey(savedKeys, ui.savedKeySelect.value));
+
+  ui.pixKeyTypeInput.value = filled.pixKeyType;
+  ui.pixKeyInput.value = filled.pixKey;
+  ui.pixKeyTypeInput.disabled = usingSaved;
+  ui.pixKeyInput.readOnly = usingSaved;
+  ui.pixKeyTypeField.classList.toggle('hidden', usingSaved);
+  ui.pixKeyField.classList.toggle('hidden', usingSaved);
   updatePixKeyPlaceholder(ui);
 }
 
@@ -136,7 +143,11 @@ async function paintChargeTicket(ui, state, formValues, validation) {
 async function handleChargeSubmit(event, ui, state, doc) {
   event.preventDefault();
   setBanner(ui.formError, '');
-  const formValues = readChargeForm(ui);
+  const formValues = chargeFormFromSavedKey(
+    readChargeForm(ui),
+    readSavedKeys(ui),
+    ui.savedKeySelect ? ui.savedKeySelect.value : ''
+  );
   const validation = validatePixForm(formValues);
 
   if (!validation.ok) {
