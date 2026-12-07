@@ -101,7 +101,7 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-auth-v7/);
+  assert.match(sw, /pix-qr-auth-v10/);
   assert.match(sw, /\/assets\/tokens\.css/);
   assert.match(sw, /\/assets\/app\.css/);
   assert.match(sw, /\/assets\/charge-ticket\.css/);
@@ -161,6 +161,26 @@ test('export modules dropped the cyan glass poster', () => {
   assert.match(receipt, /drawPixReceiptExport/);
 });
 
+test('dashboard cobranca uses the saved key without a required empty pix field', () => {
+  const html = renderDashboard({
+    user: { email: 'loja@exemplo.com' },
+    keys: [{
+      id: 9,
+      label: 'Mercado Pago',
+      keyType: 'email',
+      pixKey: 'loja@exemplo.com',
+    }],
+  });
+  const json = html.match(/id="savedKeysJson">([^<]*)<\/script>/)[1];
+
+  assert.equal(JSON.parse(json)[0].id, 9);
+  assert.match(html, /<option value="9" selected>/);
+  assert.match(html, /id="pixForm"[^>]*novalidate/);
+  assert.doesNotMatch(html, /id="pixKey" required/);
+  assert.match(html, /id="pixKeyTypeField"/);
+  assert.match(html, /id="pixKeyField"/);
+});
+
 test('dashboard loads charge page scripts in order', () => {
   const html = renderDashboard({
     user: { email: 'loja@exemplo.com' },
@@ -178,4 +198,22 @@ test('dashboard loads charge page scripts in order', () => {
     '/lib/pwa.js',
     '/script.js',
   ]);
+});
+
+test('charge page scripts share one realm without redeclaring names', () => {
+  const vm = require('node:vm');
+  const source = CHARGE_PAGE_SCRIPTS
+    .map((src) => read(src.replace(/^\//, '')))
+    .join('\n;\n');
+  const sandbox = { document: undefined };
+  sandbox.globalThis = sandbox;
+
+  vm.runInNewContext(source, sandbox);
+
+  assert.equal(typeof sandbox.buildPixPayload, 'function');
+  assert.equal(typeof sandbox.chargeFormFromSavedKey, 'function');
+  assert.equal(typeof sandbox.PIX_DEFAULTS, 'object');
+  assert.equal(typeof sandbox.applyExportGradient, 'function');
+  assert.equal(typeof sandbox.drawPixReceiptExport, 'function');
+  assert.equal(typeof sandbox.registerServiceWorker, 'function');
 });
