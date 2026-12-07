@@ -1,6 +1,13 @@
-const CACHE = 'pix-qr-auth-v5';
+const CACHE = 'pix-qr-auth-v7';
 const PRECACHE = [
+  '/assets/tokens.css',
   '/assets/app.css',
+  '/assets/charge-ticket.css',
+  '/lib/pix-key.js',
+  '/lib/pix-payload.js',
+  '/lib/export-gradient.js',
+  '/lib/receipt-export.js',
+  '/lib/pwa.js',
   '/script.js',
   '/favicon.svg',
   '/manifest.webmanifest',

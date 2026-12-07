@@ -30,5 +30,7 @@ npm test
 - `server.js`: Express, sessão em cookie
 - `lib/store.js`: usuários, sessões e chaves no SQLite
 - `lib/html.js`: home e dashboard
-- `assets/app.css`: visual de recibo, fontes em `/fonts`
-- `script.js`: payload Pix, modal, PWA e preenchimento da chave salva
+- `lib/pix-key.js` / `lib/pix-payload.js`: chave e EMV
+- `lib/receipt-export.js` / `lib/export-gradient.js`: PNG do recibo
+- `assets/app.css` + `tokens.css` + `charge-ticket.css`: visual de recibo, fontes em `/fonts`
+- `script.js`: DOM da cobrança (carrega os `lib/*.js` no dashboard)

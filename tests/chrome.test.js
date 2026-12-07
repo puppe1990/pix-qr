@@ -2,8 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { registerServiceWorker, SERVICE_WORKER_URL } = require('../script.js');
-const { SITE_URL, renderHome, renderDashboard } = require('../lib/html');
+const { registerServiceWorker, SERVICE_WORKER_URL } = require('../lib/pwa');
+const { SITE_URL, CHARGE_PAGE_SCRIPTS, renderHome, renderDashboard } = require('../lib/html');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -101,8 +101,11 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-auth-v5/);
+  assert.match(sw, /pix-qr-auth-v7/);
+  assert.match(sw, /\/assets\/tokens\.css/);
   assert.match(sw, /\/assets\/app\.css/);
+  assert.match(sw, /\/assets\/charge-ticket\.css/);
+  assert.match(sw, /\/lib\/pix-key\.js/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
   assert.match(sw, /ibm-plex-sans-400\.woff2/);
@@ -146,11 +149,33 @@ test('dashboard PNG export defaults to the shop counter', () => {
   assert.match(html, /value="#161513"/);
 });
 
-test('export script dropped the cyan glass poster', () => {
-  const script = read('script.js');
+test('export modules dropped the cyan glass poster', () => {
+  const receipt = read('lib/receipt-export.js');
+  const gradient = read('lib/export-gradient.js');
+  const page = read('script.js');
 
-  assert.doesNotMatch(script, /#67e8f9|#22d3ee|#a5f3fc/);
-  assert.doesNotMatch(script, /Arial/);
-  assert.match(script, /buildPixReceiptExportPlan/);
-  assert.match(script, /drawPixReceiptExport/);
+  assert.doesNotMatch(receipt, /#67e8f9|#22d3ee|#a5f3fc/);
+  assert.doesNotMatch(gradient, /#67e8f9|#22d3ee|#a5f3fc/);
+  assert.doesNotMatch(page, /Arial/);
+  assert.match(receipt, /buildPixReceiptExportPlan/);
+  assert.match(receipt, /drawPixReceiptExport/);
+});
+
+test('dashboard loads charge page scripts in order', () => {
+  const html = renderDashboard({
+    user: { email: 'loja@exemplo.com' },
+    keys: [],
+  });
+
+  CHARGE_PAGE_SCRIPTS.forEach((src) => {
+    assert.match(html, new RegExp(`src="${src.replace('/', '\\/')}"`));
+  });
+  assert.deepEqual(CHARGE_PAGE_SCRIPTS, [
+    '/lib/pix-key.js',
+    '/lib/pix-payload.js',
+    '/lib/export-gradient.js',
+    '/lib/receipt-export.js',
+    '/lib/pwa.js',
+    '/script.js',
+  ]);
 });
