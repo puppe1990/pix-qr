@@ -38,21 +38,24 @@ test('home wires the PWA chrome', () => {
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
   assert.match(html, /rel="apple-touch-icon" href="\/apple-touch-icon\.png"/);
   assert.match(html, /rel="icon" href="\/favicon\.svg"/);
-  assert.match(html, /name="theme-color" content="#020617"/);
+  assert.match(html, /name="theme-color" content="#161513"/);
   assert.match(html, /name="apple-mobile-web-app-capable" content="yes"/);
+  assert.match(html, /rel="stylesheet" href="\/assets\/app\.css"/);
   assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+  assert.doesNotMatch(html, /cdn\.tailwindcss\.com/);
 });
 
-test('og.html is a 1200 by 630 slate-cyan Pix card', () => {
+test('og.html is a 1200 by 630 receipt Pix card', () => {
   const html = read('og.html');
 
   assert.match(html, /id="og"/);
   assert.match(html, /1200px/);
   assert.match(html, /630px/);
-  assert.match(html, /#020617/);
-  assert.match(html, /#22d3ee|#67e8f9|#38bdf8/);
+  assert.match(html, /#161513/);
+  assert.match(html, /#0b5f54/);
   assert.match(html, /Gerador de QR Code Pix/);
   assert.doesNotMatch(html, /fonts\.googleapis\.com/);
+  assert.doesNotMatch(html, /#22d3ee|#67e8f9|#38bdf8/);
 });
 
 test('og.png is 1200 by 630', () => {
@@ -71,8 +74,8 @@ test('manifest is an installable PWA', () => {
   assert.equal(man.start_url, '/');
   assert.equal(man.scope, '/');
   assert.equal(man.lang, 'pt-BR');
-  assert.equal(man.theme_color, '#020617');
-  assert.equal(man.background_color, '#020617');
+  assert.equal(man.theme_color, '#161513');
+  assert.equal(man.background_color, '#161513');
   assert.ok(srcs.includes('/icon-192.png'));
   assert.ok(srcs.includes('/icon-512.png'));
   assert.ok(srcs.includes('/favicon.svg'));
@@ -95,9 +98,11 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-auth-v1/);
+  assert.match(sw, /pix-qr-auth-v3/);
+  assert.match(sw, /\/assets\/app\.css/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
+  assert.match(sw, /ibm-plex-sans-400\.woff2/);
   assert.match(sw, /qrcode\.min\.js/);
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);

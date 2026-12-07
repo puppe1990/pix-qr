@@ -578,7 +578,7 @@ if (typeof document !== 'undefined') {
       width: 240,
       margin: 2,
       color: {
-        dark: '#0f172a',
+        dark: '#1f1b16',
         light: '#ffffff',
       },
     });
@@ -604,14 +604,12 @@ if (typeof document !== 'undefined') {
     navigator.clipboard.writeText(pixCopyPaste.value).then(() => {
       const originalText = copyBtn.innerHTML;
 
-      copyBtn.textContent = 'Copiado!';
-      copyBtn.classList.remove('bg-emerald-500', 'hover:bg-emerald-400');
-      copyBtn.classList.add('bg-slate-900', 'hover:bg-slate-800');
+      copyBtn.textContent = 'Copiado';
+      copyBtn.classList.add('is-copied');
 
       window.setTimeout(() => {
         copyBtn.innerHTML = originalText;
-        copyBtn.classList.remove('bg-slate-900', 'hover:bg-slate-800');
-        copyBtn.classList.add('bg-emerald-500', 'hover:bg-emerald-400');
+        copyBtn.classList.remove('is-copied');
       }, 1800);
     });
   }

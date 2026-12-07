@@ -28,4 +28,5 @@ npm test
 - `server.js`: Express, sessão em cookie
 - `lib/store.js`: usuários, sessões e chaves no SQLite
 - `lib/html.js`: home e dashboard
+- `assets/app.css`: visual de recibo, fontes em `/fonts`
 - `script.js`: payload Pix, modal, PWA e preenchimento da chave salva

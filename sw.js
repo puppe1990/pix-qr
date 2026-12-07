@@ -1,11 +1,16 @@
-const CACHE = 'pix-qr-auth-v1';
+const CACHE = 'pix-qr-auth-v3';
 const PRECACHE = [
+  '/assets/app.css',
   '/script.js',
   '/favicon.svg',
   '/manifest.webmanifest',
   '/icon-192.png',
   '/icon-512.png',
   '/apple-touch-icon.png',
+  '/fonts/ibm-plex-sans-400.woff2',
+  '/fonts/ibm-plex-sans-500.woff2',
+  '/fonts/ibm-plex-mono-400.woff2',
+  '/fonts/instrument-serif-400.woff2',
   'https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js',
 ];
 

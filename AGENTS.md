@@ -8,7 +8,7 @@ Não edite o gerador original em `financeiro/qr-code-pix-generator`.
 
 - Node 20+, Express 5, `@libsql/client` (SQLite em arquivo)
 - Senha com `crypto.scrypt` (stdlib)
-- Front: HTML do servidor + `script.js` (payload EMV Pix) + Tailwind CDN
+- Front: HTML do servidor + `script.js` (payload EMV Pix) + `assets/app.css` (fontes locais, sem Tailwind)
 - Testes: `npm test` (`node --test` + `@faker-js/faker`)
 
 ## Rodar

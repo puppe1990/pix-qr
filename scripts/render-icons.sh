@@ -19,7 +19,7 @@ raster() {
 
 raster 192 "$ROOT/icon-192.png"
 raster 512 "$ROOT/icon-512.png"
-raster 180 "$ROOT/apple-touch-icon.png" "#020617"
+raster 180 "$ROOT/apple-touch-icon.png" "#161513"
 
 python3 - <<PY
 from pathlib import Path
