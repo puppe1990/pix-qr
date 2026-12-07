@@ -33,4 +33,4 @@ Chaves de um usuário não vazam para outro. Sem login não há dashboard.
 
 ## Deploy
 
-Runtime Node no Cleat. Host previsto `pix-qr.apps.gestaobem.com`. Ainda não publicado até pedido. Restage futuro `cleat__deploy app=pix-qr ref=main`.
+Runtime Node no Cleat. Host `https://pix-qr.apps.gestaobem.com` (id 337, porta 4324, unit `node-pix-qr`, server `gestaobem-cx43`, addon litestream). `DATABASE_PATH=/opt/pix-qr/data/app.db`. Restage `cleat__deploy app=pix-qr ref=main`. noindex. Não edite o gerador original.

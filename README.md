@@ -11,6 +11,8 @@ npm start
 
 Abre [http://127.0.0.1:4174](http://127.0.0.1:4174). Banco em `data/app.db` (`DATABASE_PATH` para outro arquivo).
 
+No ar: [https://pix-qr.apps.gestaobem.com](https://pix-qr.apps.gestaobem.com). Restage `cleat__deploy app=pix-qr ref=main`.
+
 ## Testes
 
 ```bash
