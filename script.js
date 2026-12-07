@@ -214,6 +214,17 @@ function buildQrCodeFilename(identifier) {
   return `pix-qrcode-${base || 'sem-identificador'}.png`;
 }
 
+function formatReceiptKeyLine(input = {}) {
+  const typeLabel = String(input.keyTypeLabel || RECEIPT_COPY.keyLabel).trim();
+  const display = String(input.keyDisplay || '').trim();
+
+  if (typeLabel && display) {
+    return `${typeLabel} · ${display}`;
+  }
+
+  return display || typeLabel;
+}
+
 function wrapPixKeyForExport(value, lineLength = 28) {
   const normalized = String(value || '').trim();
 
@@ -239,12 +250,26 @@ function getPixKeyTypeLabel(type) {
 }
 
 function formatAmountForExport(amount) {
-  return amount > 0 ? `Valor: R$ ${amount.toFixed(2)}` : '';
+  if (!(amount > 0)) {
+    return '';
+  }
+
+  const formatted = amount.toFixed(2).replace('.', ',');
+  return `R$ ${formatted}`;
 }
 
-const GRADIENT_DEFAULT_PRESET_ID = 'ocean';
+const GRADIENT_DEFAULT_PRESET_ID = 'balcao';
 
 const GRADIENT_PRESETS = [
+  {
+    id: 'balcao',
+    label: 'Balcão',
+    stops: [
+      { position: 0, color: '#161513' },
+      { position: 0.55, color: '#1c1a18' },
+      { position: 1, color: '#12110f' },
+    ],
+  },
   {
     id: 'ocean',
     label: 'Oceano',
@@ -298,9 +323,9 @@ const GRADIENT_PRESETS = [
 ];
 
 const GRADIENT_CUSTOM_DEFAULTS = {
-  color1: '#0f172a',
-  color2: '#082f49',
-  color3: '#020617',
+  color1: '#161513',
+  color2: '#1c1a18',
+  color3: '#12110f',
 };
 
 function normalizeHexColor(value) {
@@ -386,16 +411,64 @@ function applyExportGradient(context, width, height, stops) {
   context.fillRect(0, 0, width, height);
 }
 
+const RECEIPT_COLORS = {
+  sheet: '#fdfbf7',
+  ink: '#1f1b16',
+  accent: '#0b5f54',
+  muted: '#7b7266',
+  secondary: '#5e554a',
+  well: '#ffffff',
+  line: 'rgba(31, 27, 22, 0.10)',
+  tear: 'rgba(31, 27, 22, 0.22)',
+};
+
+const RECEIPT_FONTS = {
+  kicker: '500 13px "IBM Plex Sans", sans-serif',
+  title: '400 36px "Instrument Serif", Georgia, serif',
+  lead: '400 16px "IBM Plex Sans", sans-serif',
+  amount: '400 32px "Instrument Serif", Georgia, serif',
+  label: '500 12px "IBM Plex Sans", sans-serif',
+  mono: '400 16px "IBM Plex Mono", ui-monospace, monospace',
+  footer: '400 13px "IBM Plex Mono", ui-monospace, monospace',
+};
+
+const RECEIPT_COPY = {
+  kicker: 'QR Code Pix',
+  title: 'Pagamento pronto',
+  lead: 'Aponte a câmera ou copie a chave',
+  keyLabel: 'Chave Pix',
+  commentLabel: 'Comentário',
+  footer: 'Gera. Copia. Cobra.',
+};
+
 const EXPORT_LAYOUT = {
-  qrPadding: 24,
+  canvasWidth: 720,
+  roomPad: 40,
+  ticketRadius: 16,
+  stripeHeight: 4,
+  padX: 40,
+  padTop: 32,
+  kickerBlock: 20,
+  gapAfterKicker: 8,
+  titleBlock: 40,
+  gapAfterTitle: 8,
+  leadBlock: 22,
+  gapBeforeQr: 24,
   qrSize: 280,
-  qrBoxY: 196,
-  blockTopSpacing: 56,
-  titleToLinesSpacing: 42,
-  textLineHeight: 30,
-  bottomPadding: 40,
-  amountBlockHeight: 58,
-  commentSectionSpacing: 28,
+  qrPadding: 16,
+  qrWellRadius: 12,
+  gapAfterQr: 24,
+  tearGap: 12,
+  gapAfterTear: 20,
+  amountBlock: 36,
+  gapAfterAmount: 16,
+  amountBlockHeight: 52,
+  labelBlock: 16,
+  titleToLinesSpacing: 24,
+  textLineHeight: 28,
+  commentSectionSpacing: 24,
+  footerBlock: 16,
+  padBottom: 32,
 };
 
 function getExportCommentBlockHeight(commentLineCount) {
@@ -404,6 +477,7 @@ function getExportCommentBlockHeight(commentLineCount) {
   }
 
   return EXPORT_LAYOUT.commentSectionSpacing
+    + EXPORT_LAYOUT.labelBlock
     + EXPORT_LAYOUT.titleToLinesSpacing
     + (commentLineCount * EXPORT_LAYOUT.textLineHeight);
 }
@@ -416,17 +490,230 @@ function wrapPngCommentForExport(value, lineLength = 32) {
   return wrapPixKeyForExport(normalizePngComment(value), lineLength);
 }
 
-function getExportCardHeight(lineCount, commentLineCount = 0) {
-  const qrBoxSize = EXPORT_LAYOUT.qrSize + (EXPORT_LAYOUT.qrPadding * 2);
-  const normalizedLineCount = Math.max(lineCount, 1);
+function buildPixReceiptExportPlan(input = {}) {
+  const amountText = String(input.amountText || '');
+  const commentLines = Array.isArray(input.commentLines)
+    ? input.commentLines
+    : wrapPngCommentForExport(input.comment);
+  const wrappedKey = wrapPixKeyForExport(formatReceiptKeyLine(input), 32);
+  const keyLines = Array.isArray(input.keyLines) && input.keyLines.length
+    ? input.keyLines
+    : (wrappedKey.length ? wrappedKey : ['—']);
 
-  return EXPORT_LAYOUT.qrBoxY
-    + qrBoxSize
-    + EXPORT_LAYOUT.blockTopSpacing
-    + EXPORT_LAYOUT.titleToLinesSpacing
-    + (normalizedLineCount * EXPORT_LAYOUT.textLineHeight)
-    + getExportCommentBlockHeight(commentLineCount)
-    + EXPORT_LAYOUT.bottomPadding;
+  const width = EXPORT_LAYOUT.canvasWidth;
+  const roomPad = EXPORT_LAYOUT.roomPad;
+  const ticketX = roomPad;
+  const ticketY = roomPad;
+  const ticketW = width - (roomPad * 2);
+  const textX = ticketX + EXPORT_LAYOUT.padX;
+
+  let y = ticketY + EXPORT_LAYOUT.stripeHeight + EXPORT_LAYOUT.padTop;
+  const kickerY = y + 13;
+  y += EXPORT_LAYOUT.kickerBlock + EXPORT_LAYOUT.gapAfterKicker;
+  const titleY = y + 32;
+  y += EXPORT_LAYOUT.titleBlock + EXPORT_LAYOUT.gapAfterTitle;
+  const leadY = y + 16;
+  y += EXPORT_LAYOUT.leadBlock + EXPORT_LAYOUT.gapBeforeQr;
+
+  const qrWellSize = EXPORT_LAYOUT.qrSize + (EXPORT_LAYOUT.qrPadding * 2);
+  const qrWellX = ticketX + Math.round((ticketW - qrWellSize) / 2);
+  const qrWellY = y;
+  const qrX = qrWellX + EXPORT_LAYOUT.qrPadding;
+  const qrY = qrWellY + EXPORT_LAYOUT.qrPadding;
+  y += qrWellSize + EXPORT_LAYOUT.gapAfterQr;
+
+  const tearY = y;
+  y += EXPORT_LAYOUT.tearGap + EXPORT_LAYOUT.gapAfterTear;
+
+  let amountY = 0;
+  if (amountText) {
+    amountY = y + 28;
+    y += EXPORT_LAYOUT.amountBlock + EXPORT_LAYOUT.gapAfterAmount;
+  }
+
+  const keyLabelY = 0;
+  const keyStartY = y + 16;
+  y += keyLines.length * EXPORT_LAYOUT.textLineHeight;
+
+  let commentLabelY = 0;
+  let commentStartY = 0;
+  if (commentLines.length) {
+    y += EXPORT_LAYOUT.commentSectionSpacing;
+    commentLabelY = y + 12;
+    y += EXPORT_LAYOUT.labelBlock + EXPORT_LAYOUT.titleToLinesSpacing;
+    commentStartY = y;
+    y += commentLines.length * EXPORT_LAYOUT.textLineHeight;
+  }
+
+  y += 16;
+  const footerY = y + 13;
+  y += EXPORT_LAYOUT.footerBlock + EXPORT_LAYOUT.padBottom;
+
+  const ticketH = y - ticketY;
+  const height = ticketY + ticketH + roomPad;
+
+  return {
+    width,
+    height,
+    colors: { ...RECEIPT_COLORS },
+    fonts: { ...RECEIPT_FONTS },
+    copy: { ...RECEIPT_COPY },
+    ticket: {
+      x: ticketX,
+      y: ticketY,
+      width: ticketW,
+      height: ticketH,
+      radius: EXPORT_LAYOUT.ticketRadius,
+      fill: RECEIPT_COLORS.sheet,
+    },
+    stripe: {
+      x: ticketX,
+      y: ticketY,
+      width: ticketW,
+      height: EXPORT_LAYOUT.stripeHeight,
+      fill: RECEIPT_COLORS.accent,
+    },
+    tearY,
+    qrWell: {
+      x: qrWellX,
+      y: qrWellY,
+      size: qrWellSize,
+      radius: EXPORT_LAYOUT.qrWellRadius,
+      fill: RECEIPT_COLORS.well,
+    },
+    qr: { x: qrX, y: qrY, size: EXPORT_LAYOUT.qrSize },
+    textX,
+    kickerY,
+    titleY,
+    leadY,
+    amountY,
+    amountText,
+    keyLabelY,
+    keyStartY,
+    keyLines,
+    commentLabelY,
+    commentStartY,
+    commentLines,
+    footerY,
+  };
+}
+
+function getExportCardHeight(lineCount, commentLineCount = 0) {
+  const keyLines = Array.from({ length: Math.max(lineCount, 1) }, (_, index) => `line-${index}`);
+  const commentLines = Array.from({ length: commentLineCount }, (_, index) => `comment-${index}`);
+
+  return buildPixReceiptExportPlan({ keyLines, commentLines }).height;
+}
+
+function drawRoundedRect(ctx, x, y, width, height, radius) {
+  ctx.beginPath();
+
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, width, height, radius);
+    return;
+  }
+
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawPixReceiptExport(ctx, plan, qrCanvas, stops) {
+  applyExportGradient(ctx, plan.width, plan.height, stops);
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.32)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetY = 10;
+  ctx.fillStyle = plan.ticket.fill;
+  drawRoundedRect(
+    ctx,
+    plan.ticket.x,
+    plan.ticket.y,
+    plan.ticket.width,
+    plan.ticket.height,
+    plan.ticket.radius
+  );
+  ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = plan.stripe.fill;
+  ctx.fillRect(plan.stripe.x, plan.stripe.y, plan.stripe.width, plan.stripe.height);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = plan.colors.accent;
+  ctx.font = plan.fonts.kicker;
+  ctx.fillText(plan.copy.kicker, plan.textX, plan.kickerY);
+
+  ctx.fillStyle = plan.colors.ink;
+  ctx.font = plan.fonts.title;
+  ctx.fillText(plan.copy.title, plan.textX, plan.titleY);
+
+  ctx.fillStyle = plan.colors.secondary;
+  ctx.font = plan.fonts.lead;
+  ctx.fillText(plan.copy.lead, plan.textX, plan.leadY);
+
+  ctx.fillStyle = plan.qrWell.fill;
+  drawRoundedRect(
+    ctx,
+    plan.qrWell.x,
+    plan.qrWell.y,
+    plan.qrWell.size,
+    plan.qrWell.size,
+    plan.qrWell.radius
+  );
+  ctx.fill();
+  ctx.strokeStyle = plan.colors.line;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  if (qrCanvas) {
+    ctx.drawImage(qrCanvas, plan.qr.x, plan.qr.y, plan.qr.size, plan.qr.size);
+  }
+
+  ctx.strokeStyle = plan.colors.tear;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath();
+  ctx.moveTo(plan.ticket.x + 16, plan.tearY);
+  ctx.lineTo(plan.ticket.x + plan.ticket.width - 16, plan.tearY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (plan.amountText) {
+    ctx.fillStyle = plan.colors.accent;
+    ctx.font = plan.fonts.amount;
+    ctx.fillText(plan.amountText, plan.textX, plan.amountY);
+  }
+
+  ctx.fillStyle = plan.colors.ink;
+  ctx.font = plan.fonts.mono;
+  plan.keyLines.forEach((line, index) => {
+    ctx.fillText(line, plan.textX, plan.keyStartY + (index * EXPORT_LAYOUT.textLineHeight));
+  });
+
+  if (plan.commentLines.length) {
+    ctx.fillStyle = plan.colors.accent;
+    ctx.font = plan.fonts.label;
+    ctx.fillText(plan.copy.commentLabel, plan.textX, plan.commentLabelY);
+    ctx.fillStyle = plan.colors.secondary;
+    ctx.font = plan.fonts.lead;
+    plan.commentLines.forEach((line, index) => {
+      ctx.fillText(line, plan.textX, plan.commentStartY + (index * EXPORT_LAYOUT.textLineHeight));
+    });
+  }
+
+  ctx.fillStyle = plan.colors.muted;
+  ctx.font = plan.fonts.footer;
+  ctx.fillText(plan.copy.footer, plan.textX, plan.footerY);
 }
 
 const SERVICE_WORKER_URL = '/sw.js';
@@ -589,7 +876,7 @@ if (typeof document !== 'undefined') {
     lastAmountDisplayValue = formatAmountForExport(validation.amount);
 
     if (validation.amount > 0) {
-      amountDisplay.textContent = `Valor: R$ ${validation.amount.toFixed(2)}`;
+      amountDisplay.textContent = formatAmountForExport(validation.amount);
       amountDisplay.classList.remove('hidden');
     } else {
       amountDisplay.textContent = '';
@@ -628,90 +915,18 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    const plan = buildPixReceiptExportPlan({
+      keyTypeLabel: lastPixKeyTypeLabel,
+      keyDisplay: lastPixKeyDisplayValue,
+      amountText: lastAmountDisplayValue,
+      comment: pngCommentInput.value,
+    });
     const exportCanvas = document.createElement('canvas');
     const exportContext = exportCanvas.getContext('2d');
-    const qrSize = EXPORT_LAYOUT.qrSize;
-    const qrPadding = EXPORT_LAYOUT.qrPadding;
-    const width = 720;
-    const keyLines = wrapPixKeyForExport(`${lastPixKeyTypeLabel}: ${lastPixKeyDisplayValue}`, 24);
-    const commentLines = wrapPngCommentForExport(pngCommentInput.value);
-    const textLineHeight = EXPORT_LAYOUT.textLineHeight;
-    const amountBlockHeight = lastAmountDisplayValue ? EXPORT_LAYOUT.amountBlockHeight : 0;
-    const height = getExportCardHeight(keyLines.length, commentLines.length) + amountBlockHeight;
 
-    exportCanvas.width = width;
-    exportCanvas.height = height;
-
-    applyExportGradient(exportContext, width, height, gradientResolution.stops);
-
-    exportContext.fillStyle = 'rgba(34, 211, 238, 0.16)';
-    exportContext.beginPath();
-    exportContext.arc(110, 110, 96, 0, Math.PI * 2);
-    exportContext.fill();
-
-    exportContext.fillStyle = 'rgba(103, 232, 249, 0.12)';
-    exportContext.beginPath();
-    exportContext.arc(width - 110, 120, 84, 0, Math.PI * 2);
-    exportContext.fill();
-
-    exportContext.fillStyle = '#67e8f9';
-    exportContext.font = '700 24px Arial';
-    exportContext.fillText('QR Code Pix', 72, 72);
-
-    exportContext.fillStyle = '#f8fafc';
-    exportContext.font = '900 42px Arial';
-    exportContext.fillText('Pagamento pronto', 72, 122);
-
-    exportContext.fillStyle = 'rgba(248, 250, 252, 0.72)';
-    exportContext.font = '400 22px Arial';
-    exportContext.fillText('Use o QR abaixo ou copie a chave Pix.', 72, 162);
-
-    const qrBoxX = (width - (qrSize + (qrPadding * 2))) / 2;
-    const qrBoxY = 196;
-    const qrBoxSize = qrSize + (qrPadding * 2);
-
-    exportContext.fillStyle = '#ffffff';
-    exportContext.beginPath();
-    exportContext.roundRect(qrBoxX, qrBoxY, qrBoxSize, qrBoxSize, 28);
-    exportContext.fill();
-
-    exportContext.drawImage(qrCanvas, qrBoxX + qrPadding, qrBoxY + qrPadding, qrSize, qrSize);
-
-    let textStartY = qrBoxY + qrBoxSize + 56;
-    exportContext.textAlign = 'center';
-
-    if (lastAmountDisplayValue) {
-      exportContext.fillStyle = '#a5f3fc';
-      exportContext.font = '700 24px Arial';
-      exportContext.fillText(lastAmountDisplayValue, width / 2, textStartY);
-      textStartY += 58;
-    }
-
-    exportContext.fillStyle = '#67e8f9';
-    exportContext.font = '700 20px Arial';
-    exportContext.fillText('Chave Pix', width / 2, textStartY);
-
-    exportContext.fillStyle = '#e2e8f0';
-    exportContext.font = '400 20px monospace';
-
-    keyLines.forEach((line, index) => {
-      exportContext.fillText(line, width / 2, textStartY + 42 + (index * textLineHeight));
-    });
-
-    if (commentLines.length > 0) {
-      const commentStartY = textStartY + 42 + (keyLines.length * textLineHeight) + EXPORT_LAYOUT.commentSectionSpacing;
-
-      exportContext.fillStyle = '#67e8f9';
-      exportContext.font = '700 20px Arial';
-      exportContext.fillText('Comentario', width / 2, commentStartY);
-
-      exportContext.fillStyle = '#e2e8f0';
-      exportContext.font = '400 20px Arial';
-
-      commentLines.forEach((line, index) => {
-        exportContext.fillText(line, width / 2, commentStartY + 42 + (index * textLineHeight));
-      });
-    }
+    exportCanvas.width = plan.width;
+    exportCanvas.height = plan.height;
+    drawPixReceiptExport(exportContext, plan, qrCanvas, gradientResolution.stops);
 
     const link = document.createElement('a');
     link.href = exportCanvas.toDataURL('image/png');
@@ -805,6 +1020,8 @@ if (typeof module !== 'undefined') {
     getExportCommentBlockHeight,
     normalizePngComment,
     wrapPngCommentForExport,
+    buildPixReceiptExportPlan,
+    drawPixReceiptExport,
     EXPORT_LAYOUT,
     getPixKeyTypeLabel,
     formatAmountForExport,

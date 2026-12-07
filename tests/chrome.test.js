@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { registerServiceWorker, SERVICE_WORKER_URL } = require('../script.js');
-const { SITE_URL, renderHome } = require('../lib/html');
+const { SITE_URL, renderHome, renderDashboard } = require('../lib/html');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -53,7 +53,10 @@ test('og.html is a 1200 by 630 receipt Pix card', () => {
   assert.match(html, /630px/);
   assert.match(html, /#161513/);
   assert.match(html, /#0b5f54/);
+  assert.match(html, /#fdfbf7/);
   assert.match(html, /Gerador de QR Code Pix/);
+  assert.match(html, /class="tear"/);
+  assert.match(html, /class="stripe"/);
   assert.doesNotMatch(html, /fonts\.googleapis\.com/);
   assert.doesNotMatch(html, /#22d3ee|#67e8f9|#38bdf8/);
 });
@@ -98,7 +101,7 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-auth-v3/);
+  assert.match(sw, /pix-qr-auth-v5/);
   assert.match(sw, /\/assets\/app\.css/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
@@ -130,4 +133,24 @@ test('registerServiceWorker registers /sw.js when the browser supports it', () =
 test('registerServiceWorker skips when serviceWorker is missing', () => {
   assert.equal(registerServiceWorker({ navigator: {} }), false);
   assert.equal(registerServiceWorker(undefined), false);
+});
+
+test('dashboard PNG export defaults to the shop counter', () => {
+  const html = renderDashboard({
+    user: { email: 'loja@exemplo.com' },
+    keys: [],
+  });
+
+  assert.match(html, /<option value="balcao" selected>Balcão<\/option>/);
+  assert.match(html, /id="savePngBtn"/);
+  assert.match(html, /value="#161513"/);
+});
+
+test('export script dropped the cyan glass poster', () => {
+  const script = read('script.js');
+
+  assert.doesNotMatch(script, /#67e8f9|#22d3ee|#a5f3fc/);
+  assert.doesNotMatch(script, /Arial/);
+  assert.match(script, /buildPixReceiptExportPlan/);
+  assert.match(script, /drawPixReceiptExport/);
 });

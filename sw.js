@@ -1,4 +1,4 @@
-const CACHE = 'pix-qr-auth-v3';
+const CACHE = 'pix-qr-auth-v5';
 const PRECACHE = [
   '/assets/app.css',
   '/script.js',
