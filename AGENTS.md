@@ -41,6 +41,7 @@ Chaves de um usuário não vazam para outro. Sem login não há dashboard.
 - `lib/pix-payload.js` — EMV BR Code
 - `lib/export-gradient.js` — presets do fundo do PNG
 - `lib/receipt-export.js` — plano e canvas do recibo
+- `lib/save-png.js` — `blobFromPngDataUrl` + `savePngFile` (Web Share na PWA; `a.download` de data: não grava no standalone)
 - `lib/pwa.js` — `registerServiceWorker`
 - `script.js` — DOM da cobrança (usa globais dos `lib/*.js`)
 - `assets/tokens.css` — fontes, paleta, reset
@@ -110,4 +111,5 @@ Runtime Node no Cleat. Host `https://pix-qr.apps.gestaobem.com` (id 337, porta 4
 - Timeouts: none beyond Express defaults; SQLite is local.
 - `PORT` 8765 is reserved for the switcher — throw if set.
 - Session cookie: httpOnly, SameSite=Lax, 30 days.
-- Service worker: network-only for `request.mode === 'navigate'`; bump `CACHE` in `sw.js` when changing JS/CSS.
+- Service worker: network-only for `request.mode === 'navigate'`; skip non-`http` URLs (blob/data); bump `CACHE` in `sw.js` when changing JS/CSS.
+- PNG save: `savePngFile` uses Web Share with a File on iOS/Android/standalone PWA; blob object URL + `download` on desktop. Never set `a.href` to a `data:` URL.

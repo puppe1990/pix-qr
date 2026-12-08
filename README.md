@@ -31,6 +31,6 @@ npm test
 - `lib/store.js`: usuários, sessões e chaves no SQLite
 - `lib/html.js`: home e dashboard
 - `lib/pix-key.js` / `lib/pix-payload.js`: chave e EMV
-- `lib/receipt-export.js` / `lib/export-gradient.js`: PNG do recibo
+- `lib/receipt-export.js` / `lib/export-gradient.js` / `lib/save-png.js`: PNG do recibo (Web Share na PWA)
 - `assets/app.css` + `tokens.css` + `charge-ticket.css`: visual de recibo, fontes em `/fonts`
 - `script.js`: DOM da cobrança (carrega os `lib/*.js` no dashboard)

@@ -101,11 +101,12 @@ test('PWA PNGs are square', () => {
 test('service worker precaches the Pix shell', () => {
   const sw = read('sw.js');
 
-  assert.match(sw, /pix-qr-auth-v10/);
+  assert.match(sw, /pix-qr-auth-v11/);
   assert.match(sw, /\/assets\/tokens\.css/);
   assert.match(sw, /\/assets\/app\.css/);
   assert.match(sw, /\/assets\/charge-ticket\.css/);
   assert.match(sw, /\/lib\/pix-key\.js/);
+  assert.match(sw, /\/lib\/save-png\.js/);
   assert.match(sw, /\/script\.js/);
   assert.match(sw, /\/manifest\.webmanifest/);
   assert.match(sw, /ibm-plex-sans-400\.woff2/);
@@ -113,6 +114,7 @@ test('service worker precaches the Pix shell', () => {
   assert.match(sw, /skipWaiting/);
   assert.match(sw, /clients\.claim/);
   assert.match(sw, /request\.mode === 'navigate'/);
+  assert.match(sw, /!request\.url\.startsWith\('http'\)/);
 });
 
 test('registerServiceWorker registers /sw.js when the browser supports it', () => {
@@ -195,6 +197,7 @@ test('dashboard loads charge page scripts in order', () => {
     '/lib/pix-payload.js',
     '/lib/export-gradient.js',
     '/lib/receipt-export.js',
+    '/lib/save-png.js',
     '/lib/pwa.js',
     '/script.js',
   ]);
@@ -215,5 +218,15 @@ test('charge page scripts share one realm without redeclaring names', () => {
   assert.equal(typeof sandbox.PIX_DEFAULTS, 'object');
   assert.equal(typeof sandbox.applyExportGradient, 'function');
   assert.equal(typeof sandbox.drawPixReceiptExport, 'function');
+  assert.equal(typeof sandbox.savePngFile, 'function');
+  assert.equal(typeof sandbox.blobFromPngDataUrl, 'function');
   assert.equal(typeof sandbox.registerServiceWorker, 'function');
+});
+
+test('charge page saves PNG through share or blob URL, not a data URL click', () => {
+  const page = read('script.js');
+
+  assert.match(page, /blobFromPngDataUrl/);
+  assert.match(page, /savePngFile/);
+  assert.doesNotMatch(page, /link\.href = exportCanvas\.toDataURL/);
 });

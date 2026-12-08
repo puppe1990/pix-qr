@@ -178,10 +178,9 @@ function downloadReceiptPng(plan, qrCanvas, stops, identifier) {
   exportCanvas.width = plan.width;
   exportCanvas.height = plan.height;
   drawPixReceiptExport(exportContext, plan, qrCanvas, stops);
-  const link = document.createElement('a');
-  link.href = exportCanvas.toDataURL('image/png');
-  link.download = buildQrCodeFilename(identifier);
-  link.click();
+  // data: + a.download is ignored in installed PWAs; share or blob: URL instead
+  const blob = blobFromPngDataUrl(exportCanvas.toDataURL('image/png'));
+  savePngFile(window, blob, buildQrCodeFilename(identifier));
 }
 
 function handleSaveReceiptPng(ui, state) {
