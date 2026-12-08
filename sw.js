@@ -1,4 +1,4 @@
-const CACHE = 'pix-qr-auth-v10';
+const CACHE = 'pix-qr-auth-v11';
 const PRECACHE = [
   '/assets/tokens.css',
   '/assets/app.css',
@@ -7,6 +7,7 @@ const PRECACHE = [
   '/lib/pix-payload.js',
   '/lib/export-gradient.js',
   '/lib/receipt-export.js',
+  '/lib/save-png.js',
   '/lib/pwa.js',
   '/script.js',
   '/favicon.svg',
@@ -43,6 +44,10 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
 
   if (request.method !== 'GET') {
+    return;
+  }
+
+  if (!request.url.startsWith('http')) {
     return;
   }
 
